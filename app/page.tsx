@@ -20,6 +20,7 @@ export default function Page() {
             Join Our Online Prayer
           </a>
         </div>
+        <p className="mt-3 text-sm font-medium text-church-muted">-Jireh</p>
       </section>
     </main>
   )
