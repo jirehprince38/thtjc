@@ -2,24 +2,31 @@
 
 import { useEffect, useState } from 'react'
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   Download,
   ImagePlus,
+  Newspaper,
   Printer,
   Plus,
   Save,
   Trash2,
+  X,
 } from 'lucide-react'
 import {
   initialSettings,
   loadRemoteSettings,
+  normalizeWebUrl,
+  parseYouTubeEmbed,
   readSiteSettings,
   safeImageUrl,
   saveSiteSettings,
   type ContentSection,
   type EditableService,
   type ImagePair,
+  type NewsItem,
   type SiteSettings,
 } from '@/lib/site-settings'
 
@@ -87,11 +94,7 @@ function ImageEditor({
       {value && (
         <div className="mt-3 flex items-center gap-3">
           <img src={value} alt="" className="size-14 rounded-lg object-cover" />
-          <button
-            type="button"
-            onClick={() => onUrlChange('')}
-            className="text-sm font-medium text-red-700 underline"
-          >
+          <button type="button" onClick={() => onUrlChange('')} className="text-sm font-medium text-red-700 underline">
             Remove image
           </button>
         </div>
@@ -128,10 +131,7 @@ export default function AdminPanel() {
     setSettings((current) => {
       const pair = [...current.sectionImages[section]] as ImagePair
       pair[index] = value
-      return {
-        ...current,
-        sectionImages: { ...current.sectionImages, [section]: pair },
-      }
+      return { ...current, sectionImages: { ...current.sectionImages, [section]: pair } }
     })
     setNotice('')
   }
@@ -163,14 +163,22 @@ export default function AdminPanel() {
   }
 
   async function save() {
-    const images = [settings.logoUrl, ...Object.values(settings.sectionImages).flat()]
+    const images = [
+      settings.logoUrl,
+      ...Object.values(settings.sectionImages).flat(),
+      ...settings.newsItems.map((item) => item.image),
+    ]
     if (images.some((image) => !safeImageUrl(image))) {
       setNotice('Image links must start with http:// or https://.')
       return
     }
     try {
       setNotice('Saving...')
-      await saveSiteSettings(settings)
+      const saved = await saveSiteSettings({
+        ...settings,
+        prayerLink: normalizeWebUrl(settings.prayerLink) || initialSettings.prayerLink,
+      })
+      setSettings(saved)
       setNotice('Saved! Everyone will now see these changes.')
     } catch {
       setNotice('Could not save. Remove an image or use a smaller file, then try again.')
@@ -185,6 +193,44 @@ export default function AdminPanel() {
     link.download = 'thtjc-site-settings.json'
     link.click()
     URL.revokeObjectURL(url)
+  }
+
+  function addNewsItem() {
+    const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    const item: NewsItem = {
+      id: `news-${Date.now()}`,
+      title: '',
+      description: '',
+      category: 'Announcement',
+      date: today,
+      image: '',
+      videoUrl: '',
+      linkUrl: '',
+      linkLabel: '',
+      visible: true,
+    }
+    update({ newsItems: [item, ...settings.newsItems] })
+  }
+
+  function updateNewsItem(index: number, patch: Partial<NewsItem>) {
+    update({
+      newsItems: settings.newsItems.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...patch } : item,
+      ),
+    })
+  }
+
+  function moveNewsItem(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= settings.newsItems.length) return
+    const next = [...settings.newsItems]
+    const [moved] = next.splice(index, 1)
+    next.splice(target, 0, moved)
+    update({ newsItems: next })
+  }
+
+  function removeNewsItem(index: number) {
+    update({ newsItems: settings.newsItems.filter((_, itemIndex) => itemIndex !== index) })
   }
 
   function updatePrayerCalendar(patch: Partial<SiteSettings['prayerCalendar']>) {
@@ -240,13 +286,7 @@ export default function AdminPanel() {
     update({
       services: [
         ...settings.services,
-        {
-          id: `service-${Date.now()}`,
-          label: 'New service',
-          time: '18:00',
-          detail: 'Add a schedule',
-          visible: true,
-        },
+        { id: `service-${Date.now()}`, label: 'New service', time: '18:00', detail: 'Add a schedule', visible: true },
       ],
     })
   }
@@ -254,6 +294,8 @@ export default function AdminPanel() {
   function removeService(index: number) {
     update({ services: settings.services.filter((_, itemIndex) => itemIndex !== index) })
   }
+
+  const youtubeLivePreview = parseYouTubeEmbed(settings.youtubeLiveUrl)
 
   return (
     <main className="min-h-screen bg-[#f7f5f0] text-[#202320]">
@@ -269,18 +311,10 @@ export default function AdminPanel() {
             <h1 className="mt-2 font-serif text-4xl tracking-tight">Edit your church page</h1>
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2.5 text-sm font-semibold text-[#1c5b4d]"
-            >
+            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2.5 text-sm font-semibold text-[#1c5b4d]">
               <Printer className="size-4" /> Download admin page
             </button>
-            <button
-              type="button"
-              onClick={downloadSettings}
-              className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2.5 text-sm font-semibold text-[#1c5b4d]"
-            >
+            <button type="button" onClick={downloadSettings} className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2.5 text-sm font-semibold text-[#1c5b4d]">
               <Download className="size-4" /> Export settings
             </button>
           </div>
@@ -335,12 +369,7 @@ export default function AdminPanel() {
                   <span className="block text-sm font-semibold">Prayer link is live</span>
                   <span className="mt-1 block text-xs text-[#59615b]">Show the join button</span>
                 </span>
-                <input
-                  type="checkbox"
-                  checked={settings.prayerOpen}
-                  onChange={(event) => update({ prayerOpen: event.target.checked })}
-                  className="size-5 accent-[#1c5b4d]"
-                />
+                <input type="checkbox" checked={settings.prayerOpen} onChange={(event) => update({ prayerOpen: event.target.checked })} className="size-5 accent-[#1c5b4d]" />
               </label>
 
               <label className="flex items-center justify-between rounded-xl border border-[#d9ddd7] p-4">
@@ -348,75 +377,133 @@ export default function AdminPanel() {
                   <span className="block text-sm font-semibold">Show countdown</span>
                   <span className="mt-1 block text-xs text-[#59615b]">Every night at 9:00 PM (Philippine time)</span>
                 </span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.prayerStartsAt)}
-                  onChange={(event) =>
-                    update({
-                      prayerStartsAt: event.target.checked ? 'daily' : '',
-                    })
-                  }
-                  className="size-5 accent-[#1c5b4d]"
-                />
+                <input type="checkbox" checked={Boolean(settings.prayerStartsAt)} onChange={(event) => update({ prayerStartsAt: event.target.checked ? 'daily' : '' })} className="size-5 accent-[#1c5b4d]" />
               </label>
 
               <label>
                 <span className="text-sm font-semibold">Prayer leader</span>
-                <input
-                  value={settings.prayerLeaderName}
-                  onChange={(event) => update({ prayerLeaderName: event.target.value })}
-                  className={inputClass}
-                  placeholder="Name of assigned leader"
-                />
+                <input value={settings.prayerLeaderName} onChange={(event) => update({ prayerLeaderName: event.target.value })} className={inputClass} placeholder="Name of assigned leader" />
               </label>
 
               <label>
                 <span className="text-sm font-semibold">Prayer button text</span>
-                <input
-                  value={settings.prayerTitle}
-                  onChange={(event) => update({ prayerTitle: event.target.value })}
-                  className={inputClass}
-                />
+                <input value={settings.prayerTitle} onChange={(event) => update({ prayerTitle: event.target.value })} className={inputClass} />
               </label>
 
               <label>
                 <span className="text-sm font-semibold">Prayer description</span>
-                <textarea
-                  value={settings.prayerDescription}
-                  onChange={(event) => update({ prayerDescription: event.target.value })}
-                  className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15"
-                />
+                <textarea value={settings.prayerDescription} onChange={(event) => update({ prayerDescription: event.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" />
               </label>
 
               <label>
                 <span className="text-sm font-semibold">Online prayer link</span>
+                <input type="url" value={settings.prayerLink} onChange={(event) => update({ prayerLink: event.target.value })} placeholder="https://meet.google.com/..." className={inputClass} />
+              </label>
+
+              <div className="sm:col-span-2 rounded-xl border border-[#d9ddd7] bg-[#f7f5f0]/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="youtube-live-input" className="text-sm font-semibold">YouTube Live link or Video ID</label>
+                  {settings.youtubeLiveUrl && (
+                    <button type="button" onClick={() => update({ youtubeLiveUrl: '' })} className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline">
+                      <X className="size-3.5" /> Clear live
+                    </button>
+                  )}
+                </div>
                 <input
-                  type="url"
-                  value={settings.prayerLink}
-                  onChange={(event) => update({ prayerLink: event.target.value })}
+                  id="youtube-live-input"
+                  value={settings.youtubeLiveUrl}
+                  onChange={(event) => update({ youtubeLiveUrl: event.target.value })}
+                  placeholder="https://youtube.com/live/... or 11-character Video ID"
                   className={inputClass}
                 />
-              </label>
+                {!settings.youtubeLiveUrl.trim() ? (
+                  <p className="mt-2 text-xs text-[#59615b]">Leave empty to hide the YouTube Live embed on the homepage.</p>
+                ) : youtubeLivePreview ? (
+                  <p className="mt-2 text-xs font-medium text-[#1c5b4d]">Live embed active — will show above &ldquo;{settings.prayerDescription || 'Prayer description'}&rdquo; after saving.</p>
+                ) : (
+                  <p className="mt-2 text-xs font-medium text-red-700">Enter a valid YouTube link (youtube.com/live/..., watch?v=..., youtu.be/...) or 11-character Video ID.</p>
+                )}
+              </div>
 
               <label>
                 <span className="text-sm font-semibold">Prayer recording link</span>
-                <input
-                  type="url"
-                  value={settings.prayerRecordingLink}
-                  onChange={(event) => update({ prayerRecordingLink: event.target.value })}
-                  placeholder="https://drive.google.com/..."
-                  className={inputClass}
-                />
+                <input type="url" value={settings.prayerRecordingLink} onChange={(event) => update({ prayerRecordingLink: event.target.value })} placeholder="https://drive.google.com/..." className={inputClass} />
               </label>
 
               <label>
                 <span className="text-sm font-semibold">Return time when offline</span>
-                <input
-                  value={settings.returnTime}
-                  onChange={(event) => update({ returnTime: event.target.value })}
-                  className={inputClass}
-                />
+                <input value={settings.returnTime} onChange={(event) => update({ returnTime: event.target.value })} className={inputClass} />
               </label>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-serif text-2xl"><Newspaper className="size-5 text-[#1c5b4d]" /> News &amp; Updates</h2>
+                <p className="mt-1 text-sm text-[#59615b]">Post church news with title, description, picture, video, or link for the News page.</p>
+              </div>
+              <button type="button" onClick={addNewsItem} className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2 text-sm font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">
+                <Plus className="size-4" /> Add news post
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-5">
+              {settings.newsItems.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[#b9c6bb] p-5 text-sm text-[#59615b]">No news posts yet. Click &ldquo;Add news post&rdquo; to publish an announcement, photo, or video.</p>
+              ) : (
+                settings.newsItems.map((item, index) => (
+                  <article key={item.id} className="rounded-xl border border-[#d9ddd7] p-4 sm:p-5">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="font-semibold text-[#1c5b4d]">Post {index + 1}{item.title ? ` — ${item.title}` : ''}</h3>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => moveNewsItem(index, -1)} disabled={index === 0} aria-label="Move post up" className="rounded-full p-2 text-[#59615b] hover:bg-[#eef2ec] disabled:opacity-30"><ArrowUp className="size-4" /></button>
+                        <button type="button" onClick={() => moveNewsItem(index, 1)} disabled={index === settings.newsItems.length - 1} aria-label="Move post down" className="rounded-full p-2 text-[#59615b] hover:bg-[#eef2ec] disabled:opacity-30"><ArrowDown className="size-4" /></button>
+                        <button type="button" onClick={() => removeNewsItem(index)} aria-label={`Remove ${item.title || `news post ${index + 1}`}`} className="rounded-full p-2 text-red-700 hover:bg-red-50"><Trash2 className="size-4" /></button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#59615b]">Title</span>
+                        <input value={item.title} onChange={(event) => updateNewsItem(index, { title: event.target.value })} placeholder="Sunday Fellowship & Baptism" className={inputClass} />
+                      </label>
+                      <label>
+                        <span className="text-xs font-semibold text-[#59615b]">Category / Tag</span>
+                        <input value={item.category} onChange={(event) => updateNewsItem(index, { category: event.target.value })} placeholder="Announcement, Event, Testimony..." className={inputClass} />
+                      </label>
+                      <label>
+                        <span className="text-xs font-semibold text-[#59615b]">Date</span>
+                        <input value={item.date} onChange={(event) => updateNewsItem(index, { date: event.target.value })} placeholder="December 7, 2026" className={inputClass} />
+                      </label>
+                      <label className="sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#59615b]">Description</span>
+                        <textarea value={item.description} onChange={(event) => updateNewsItem(index, { description: event.target.value })} placeholder="Share the details here..." className="mt-2 min-h-28 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" />
+                      </label>
+                      <div className="sm:col-span-2">
+                        <ImageEditor title="Picture" value={item.image} onUrlChange={(value) => updateNewsItem(index, { image: value })} onFile={(file) => void setUploadedImage((value) => updateNewsItem(index, { image: value }), file)} />
+                      </div>
+                      <label className="sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#59615b]">Video link or YouTube ID (optional)</span>
+                        <input value={item.videoUrl} onChange={(event) => updateNewsItem(index, { videoUrl: event.target.value })} placeholder="https://youtube.com/watch?v=..., MP4 URL, or Facebook video URL" className={inputClass} />
+                      </label>
+                      <label>
+                        <span className="text-xs font-semibold text-[#59615b]">Extra link URL (optional)</span>
+                        <input type="url" value={item.linkUrl} onChange={(event) => updateNewsItem(index, { linkUrl: event.target.value })} placeholder="https://..." className={inputClass} />
+                      </label>
+                      <label>
+                        <span className="text-xs font-semibold text-[#59615b]">Extra button label (optional)</span>
+                        <input value={item.linkLabel} onChange={(event) => updateNewsItem(index, { linkLabel: event.target.value })} placeholder="Register here / Read more" className={inputClass} />
+                      </label>
+                    </div>
+
+                    <label className="mt-4 inline-flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" checked={item.visible} onChange={(event) => updateNewsItem(index, { visible: event.target.checked })} className="size-4 accent-[#1c5b4d]" />
+                      Show this post on the News page
+                    </label>
+                  </article>
+                ))
+              )}
             </div>
           </section>
 
@@ -438,14 +525,7 @@ export default function AdminPanel() {
 
             <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Prayer calendar months">
               {settings.prayerCalendar.months.map((month) => (
-                <button
-                  key={month.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedPrayerMonth?.id === month.id}
-                  onClick={() => setSelectedPrayerMonthId(month.id)}
-                  className={"rounded-full border px-4 py-2 text-sm font-semibold transition-colors " + (selectedPrayerMonth?.id === month.id ? "border-[#1c5b4d] bg-[#1c5b4d] text-white" : "border-[#b9c6bb] text-[#1c5b4d] hover:bg-[#eef2ec]")}
-                >
+                <button key={month.id} type="button" role="tab" aria-selected={selectedPrayerMonth?.id === month.id} onClick={() => setSelectedPrayerMonthId(month.id)} className={"rounded-full border px-4 py-2 text-sm font-semibold transition-colors " + (selectedPrayerMonth?.id === month.id ? "border-[#1c5b4d] bg-[#1c5b4d] text-white" : "border-[#b9c6bb] text-[#1c5b4d] hover:bg-[#eef2ec]")}>
                   {month.label} <span className="ml-1 text-xs opacity-80">({month.entries.length})</span>
                 </button>
               ))}
@@ -455,32 +535,17 @@ export default function AdminPanel() {
               <div className="mt-6">
                 <h3 className="font-serif text-xl font-bold text-[#1c5b4d]">{selectedPrayerMonth.label}</h3>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <label className="sm:col-span-2">
-                    <span className="text-sm font-semibold">Theme</span>
-                    <input value={selectedPrayerMonth.theme} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { theme: event.target.value })} className={inputClass} />
-                  </label>
-                  <label className="sm:col-span-2">
-                    <span className="text-sm font-semibold">Month introduction</span>
-                    <textarea value={selectedPrayerMonth.introduction} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { introduction: event.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" />
-                  </label>
-                  <label>
-                    <span className="text-sm font-semibold">Verse reference</span>
-                    <input value={selectedPrayerMonth.verseReference} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { verseReference: event.target.value })} className={inputClass} />
-                  </label>
-                  <label className="sm:col-span-2">
-                    <span className="text-sm font-semibold">Verse text</span>
-                    <textarea value={selectedPrayerMonth.verseText} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { verseText: event.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" />
-                  </label>
+                  <label className="sm:col-span-2"><span className="text-sm font-semibold">Theme</span><input value={selectedPrayerMonth.theme} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { theme: event.target.value })} className={inputClass} /></label>
+                  <label className="sm:col-span-2"><span className="text-sm font-semibold">Month introduction</span><textarea value={selectedPrayerMonth.introduction} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { introduction: event.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" /></label>
+                  <label><span className="text-sm font-semibold">Verse reference</span><input value={selectedPrayerMonth.verseReference} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { verseReference: event.target.value })} className={inputClass} /></label>
+                  <label className="sm:col-span-2"><span className="text-sm font-semibold">Verse text</span><textarea value={selectedPrayerMonth.verseText} onChange={(event) => updatePrayerCalendarMonth(selectedPrayerMonth.id, { verseText: event.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-[#cbd3cb] bg-white px-4 py-3 text-sm outline-none focus:border-[#1c5b4d] focus:ring-2 focus:ring-[#1c5b4d]/15" /></label>
                 </div>
-
                 <div className="mt-8 space-y-4">
                   {selectedPrayerMonth.entries.map((entry, index) => (
                     <article key={entry.id} className="rounded-xl border border-[#d9ddd7] p-4 sm:p-5">
                       <div className="mb-4 flex items-center justify-between gap-3">
                         <h4 className="font-semibold text-[#1c5b4d]">Day {index + 1}{entry.date ? ' — ' + entry.date : ''}</h4>
-                        <button type="button" onClick={() => removePrayerCalendarEntry(selectedPrayerMonth.id, index)} aria-label={"Remove calendar day " + (entry.date || index + 1)} className="rounded-full p-2 text-red-700 hover:bg-red-50">
-                          <Trash2 className="size-4" />
-                        </button>
+                        <button type="button" onClick={() => removePrayerCalendarEntry(selectedPrayerMonth.id, index)} aria-label={"Remove calendar day " + (entry.date || index + 1)} className="rounded-full p-2 text-red-700 hover:bg-red-50"><Trash2 className="size-4" /></button>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label><span className="text-xs font-semibold text-[#59615b]">Date</span><input value={entry.date} onChange={(event) => updatePrayerCalendarEntry(selectedPrayerMonth.id, index, { date: event.target.value })} className={inputClass} placeholder="November 2" /></label>
@@ -511,59 +576,19 @@ export default function AdminPanel() {
                 <h2 className="font-serif text-2xl">Service schedule</h2>
                 <p className="mt-1 text-sm text-[#59615b]">Edit names, times, details, and visibility.</p>
               </div>
-              <button
-                type="button"
-                onClick={addService}
-                className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2 text-sm font-semibold text-[#1c5b4d]"
-              >
-                <Plus className="size-4" /> Add service
-              </button>
+              <button type="button" onClick={addService} className="inline-flex items-center gap-2 rounded-full border border-[#b9c6bb] px-4 py-2 text-sm font-semibold text-[#1c5b4d]"><Plus className="size-4" /> Add service</button>
             </div>
             <div className="mt-5 space-y-3">
               {settings.services.map((service, index) => (
                 <div key={service.id} className="rounded-xl border border-[#d9ddd7] p-4">
                   <div className="grid gap-3 sm:grid-cols-[1fr_150px_1fr_auto] sm:items-end">
-                    <label>
-                      <span className="text-xs font-semibold text-[#59615b]">Service name</span>
-                      <input
-                        value={service.label}
-                        onChange={(event) => updateService(index, { label: event.target.value })}
-                        className={inputClass}
-                      />
-                    </label>
-                    <label>
-                      <span className="text-xs font-semibold text-[#59615b]">Time</span>
-                      <input
-                        type="time"
-                        value={service.time}
-                        onChange={(event) => updateService(index, { time: event.target.value })}
-                        className={inputClass}
-                      />
-                    </label>
-                    <label>
-                      <span className="text-xs font-semibold text-[#59615b]">Day / details</span>
-                      <input
-                        value={service.detail}
-                        onChange={(event) => updateService(index, { detail: event.target.value })}
-                        className={inputClass}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => removeService(index)}
-                      aria-label={`Remove ${service.label}`}
-                      className="mb-1 rounded-full p-2 text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
+                    <label><span className="text-xs font-semibold text-[#59615b]">Service name</span><input value={service.label} onChange={(event) => updateService(index, { label: event.target.value })} className={inputClass} /></label>
+                    <label><span className="text-xs font-semibold text-[#59615b]">Time</span><input type="time" value={service.time} onChange={(event) => updateService(index, { time: event.target.value })} className={inputClass} /></label>
+                    <label><span className="text-xs font-semibold text-[#59615b]">Day / details</span><input value={service.detail} onChange={(event) => updateService(index, { detail: event.target.value })} className={inputClass} /></label>
+                    <button type="button" onClick={() => removeService(index)} aria-label={`Remove ${service.label}`} className="mb-1 rounded-full p-2 text-red-700 hover:bg-red-50"><Trash2 className="size-4" /></button>
                   </div>
                   <label className="mt-4 inline-flex items-center gap-2 text-sm font-medium">
-                    <input
-                      type="checkbox"
-                      checked={service.visible}
-                      onChange={(event) => updateService(index, { visible: event.target.checked })}
-                      className="size-4 accent-[#1c5b4d]"
-                    />
+                    <input type="checkbox" checked={service.visible} onChange={(event) => updateService(index, { visible: event.target.checked })} className="size-4 accent-[#1c5b4d]" />
                     Show this service on the public page
                   </label>
                 </div>
@@ -575,23 +600,11 @@ export default function AdminPanel() {
             <h2 className="font-serif text-2xl">Other links</h2>
             <label className="mt-5 block">
               <span className="text-sm font-semibold">Gmail contact (shown at the bottom of the page)</span>
-              <input
-                type="email"
-                value={settings.gmailContact}
-                onChange={(event) => update({ gmailContact: event.target.value })}
-                placeholder="yourname@gmail.com"
-                className={inputClass}
-              />
+              <input type="email" value={settings.gmailContact} onChange={(event) => update({ gmailContact: event.target.value })} placeholder="yourname@gmail.com" className={inputClass} />
             </label>
             <label className="mt-5 block">
               <span className="text-sm font-semibold">Facebook page URL</span>
-              <input
-                type="url"
-                value={settings.facebookPage}
-                onChange={(event) => update({ facebookPage: event.target.value })}
-                placeholder="https://facebook.com/your-page"
-                className={inputClass}
-              />
+              <input type="url" value={settings.facebookPage} onChange={(event) => update({ facebookPage: event.target.value })} placeholder="https://facebook.com/your-page" className={inputClass} />
             </label>
           </section>
         </div>
@@ -601,12 +614,7 @@ export default function AdminPanel() {
             {notice.startsWith('Saved') && <Check className="size-4 text-[#1c5b4d]" />}
             {ready ? notice || 'Changes are not saved until you press Save.' : 'Loading saved settings…'}
           </p>
-          <button
-            type="button"
-            onClick={save}
-            disabled={!ready}
-            className="inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-6 py-3 text-sm font-semibold text-white hover:bg-[#153f36] disabled:opacity-50"
-          >
+          <button type="button" onClick={save} disabled={!ready} className="inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-6 py-3 text-sm font-semibold text-white hover:bg-[#153f36] disabled:opacity-50">
             <Save className="size-4" /> Save changes
           </button>
         </footer>
@@ -617,4 +625,4 @@ export default function AdminPanel() {
       )}
     </main>
   )
-}
+        }
