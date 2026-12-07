@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, CalendarDays, Clock3, HeartHandshake, MapPin, Menu, MessageCircle, Play, X } from 'lucide-react'
-import { formatServiceTime, initialSettings, loadRemoteSettings, nextPrayerTime, readSiteSettings, SETTINGS_EVENT, type SiteSettings } from '@/lib/site-settings'
+import { ArrowUpRight, CalendarDays, Clock3, HeartHandshake, MapPin, Menu, MessageCircle, Newspaper, Play, X } from 'lucide-react'
+import { formatServiceTime, initialSettings, loadRemoteSettings, nextPrayerTime, parseYouTubeEmbed, readSiteSettings, SETTINGS_EVENT, subscribeSettingsChannel, type SiteSettings } from '@/lib/site-settings'
 import { sendPrayerMessage } from '@/lib/prayer-messages'
 
 function safeWebLink(value: string, fallback = '#') {
@@ -53,19 +53,52 @@ const navigationLink = 'py-2 text-sm font-medium text-church-muted hover:text-ch
 
 export function ChurchSite() {
   const [settings, setSettings] = useState<SiteSettings>(initialSettings)
+  const [remoteReady, setRemoteReady] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [submitNotice, setSubmitNotice] = useState('')
   useEffect(() => {
-    const refreshSettings = () => setSettings(readSiteSettings())
-    refreshSettings()
-    loadRemoteSettings()
-    window.addEventListener(SETTINGS_EVENT, refreshSettings)
-    window.addEventListener('storage', refreshSettings)
-    return () => { window.removeEventListener(SETTINGS_EVENT, refreshSettings); window.removeEventListener('storage', refreshSettings) }
+    let active = true
+    const applySettings = (next?: SiteSettings) => {
+      if (!active) return
+      setSettings(next ?? readSiteSettings())
+    }
+    const handleEvent = (event: Event) => {
+      const detail = (event as CustomEvent<SiteSettings | undefined>).detail
+      applySettings(detail)
+    }
+    const syncRemote = () => {
+      void loadRemoteSettings().then((remote) => {
+        if (!active) return
+        setSettings(remote)
+        setRemoteReady(true)
+      })
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncRemote()
+    }
+    applySettings()
+    const fallbackTimer = window.setTimeout(() => {
+      if (active) setRemoteReady(true)
+    }, 1500)
+    syncRemote()
+    const unsubscribeChannel = subscribeSettingsChannel((next) => applySettings(next))
+    window.addEventListener(SETTINGS_EVENT, handleEvent)
+    window.addEventListener('storage', () => applySettings())
+    window.addEventListener('focus', syncRemote)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.clearTimeout(fallbackTimer)
+      unsubscribeChannel()
+      window.removeEventListener(SETTINGS_EVENT, handleEvent)
+      window.removeEventListener('focus', syncRemote)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [])
   const prayerHref = safeWebLink(settings.prayerLink)
   const prayerRecordingHref = safeWebLink(settings.prayerRecordingLink)
   const facebookHref = safeWebLink(settings.facebookPage)
+  const youtubeEmbed = parseYouTubeEmbed(settings.youtubeLiveUrl)
   return (
     <div className="church-site min-h-screen bg-church-paper text-church-ink">
       <header className="sticky top-0 z-40 border-b border-church-line bg-church-paper/95 backdrop-blur">
@@ -77,11 +110,11 @@ export function ChurchSite() {
             <span><span className="block text-[11px] font-semibold uppercase text-church-brand">THTJC</span><span className="block font-serif text-lg leading-tight">The Highest Tabernacle</span></span>
           </a>
           <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
-            <a className={navigationLink} href="#welcome">Welcome</a><a className={navigationLink} href="/prayer-calendar">Prayer Calendar</a><a className={navigationLink} href="#services">Services</a><a className={navigationLink} href="#contact">Contact</a>
+            <a className={navigationLink} href="#welcome">Welcome</a><a className={navigationLink} href="/news">News</a><a className={navigationLink} href="/prayer-calendar">Prayer Calendar</a><a className={navigationLink} href="#services">Services</a><a className={navigationLink} href="#contact">Contact</a>
           </nav>
           <button className="flex size-11 shrink-0 items-center justify-center rounded-md text-church-brand md:hidden" aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileNavOpen} aria-controls="church-mobile-nav" onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}</button>
         </div>
-        {mobileNavOpen && <nav id="church-mobile-nav" className="border-t border-church-line px-5 py-3 md:hidden" aria-label="Mobile navigation"><div className="flex flex-col gap-1"><a className={navigationLink} href="#welcome" onClick={() => setMobileNavOpen(false)}>Welcome</a><a className={navigationLink} href="/prayer-calendar" onClick={() => setMobileNavOpen(false)}>Prayer Calendar</a><a className={navigationLink} href="#services" onClick={() => setMobileNavOpen(false)}>Services</a><a className={navigationLink} href="#contact" onClick={() => setMobileNavOpen(false)}>Contact</a></div></nav>}
+        {mobileNavOpen && <nav id="church-mobile-nav" className="border-t border-church-line px-5 py-3 md:hidden" aria-label="Mobile navigation"><div className="flex flex-col gap-1"><a className={navigationLink} href="#welcome" onClick={() => setMobileNavOpen(false)}>Welcome</a><a className={navigationLink} href="/news" onClick={() => setMobileNavOpen(false)}>News</a><a className={navigationLink} href="/prayer-calendar" onClick={() => setMobileNavOpen(false)}>Prayer Calendar</a><a className={navigationLink} href="#services" onClick={() => setMobileNavOpen(false)}>Services</a><a className={navigationLink} href="#contact" onClick={() => setMobileNavOpen(false)}>Contact</a></div></nav>}
       </header>
       <main id="top">
         <section className="border-b border-church-line">
@@ -90,10 +123,39 @@ export function ChurchSite() {
             <h1 className="max-w-4xl font-serif text-4xl leading-[1.08] tracking-normal sm:text-5xl lg:text-6xl">The Highest Tabernacle<br /><span className="text-church-brand">of Jesus Christ</span></h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-church-muted sm:text-lg">Welcome to The Highest Tabernacle of Jesus Christ Ministry Int&apos;l. Come as you are, grow in grace, and find a community that walks with you.</p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              {settings.prayerOpen ? <a href={prayerHref} target="_blank" rel="noreferrer" className={primaryLink}>{settings.prayerTitle}<ArrowUpRight className="size-4" /></a> : <div className="inline-flex min-h-12 items-center gap-2 rounded-md border border-church-line bg-church-surface px-5 py-3 text-sm text-church-muted"><Clock3 className="size-4 text-church-brand" />Come back at {settings.returnTime}</div>}
+              {!remoteReady ? (
+                <span aria-busy="true" className={`${primaryLink} opacity-80 cursor-wait`}>Checking prayer link…</span>
+              ) : settings.prayerOpen ? (
+                <a href={prayerHref} target="_blank" rel="noreferrer" className={primaryLink}>{settings.prayerTitle}<ArrowUpRight className="size-4" /></a>
+              ) : (
+                <div className="inline-flex min-h-12 items-center gap-2 rounded-md border border-church-line bg-church-surface px-5 py-3 text-sm text-church-muted"><Clock3 className="size-4 text-church-brand" />Come back at {settings.returnTime}</div>
+              )}
               {settings.prayerRecordingLink && prayerRecordingHref !== '#' && <a href={prayerRecordingHref} target="_blank" rel="noreferrer" className={settings.prayerOpen ? secondaryLink : primaryLink}><Play className="size-4 fill-current" />Watch the prayer recording<ArrowUpRight className="size-4" /></a>}
-              <a href="/prayer-calendar" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-church-brand bg-church-surface px-5 py-3 text-sm font-semibold text-church-brand shadow-sm transition-colors hover:bg-church-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-church-brand focus-visible:ring-offset-2"><CalendarDays className="size-4" />Prayer Calendar<ArrowUpRight className="size-4" /></a>
+              <a href="/news" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-church-brand bg-church-surface px-5 py-3 text-sm font-semibold text-church-brand shadow-sm transition-colors hover:bg-church-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-church-brand focus-visible:ring-offset-2"><Newspaper className="size-4" />News<ArrowUpRight className="size-4" /></a>
             </div>
+            {youtubeEmbed && (
+              <div className="mt-7 max-w-2xl overflow-hidden rounded-xl border border-church-line bg-church-surface shadow-sm">
+                <div className="flex items-center justify-between border-b border-church-line bg-church-soft px-4 py-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-church-brand">
+                    <span className="inline-block size-2 rounded-full bg-red-600 animate-pulse" aria-hidden="true" />
+                    YouTube Live
+                  </div>
+                  <a href={youtubeEmbed.watchUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-church-brand hover:underline">
+                    Watch on YouTube <ArrowUpRight className="size-3.5" />
+                  </a>
+                </div>
+                <div className="aspect-video w-full bg-black">
+                  <iframe
+                    src={youtubeEmbed.embedUrl}
+                    title="THTJC YouTube Live"
+                    className="size-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
+                </div>
+              </div>
+            )}
             {settings.prayerDescription && <p className="mt-4 max-w-2xl text-sm leading-6 text-church-muted">{settings.prayerDescription}</p>}
             {settings.prayerLeaderName && <p className="mt-3 text-sm font-semibold text-church-brand">Prayer leader: {settings.prayerLeaderName}</p>}
             <PrayerCountdown startsAt={settings.prayerStartsAt} />
@@ -131,7 +193,7 @@ export function ChurchSite() {
           <div className="border-l border-church-line pl-8"><MessageCircle className="size-7 text-church-brand" /><p className="mt-8 font-serif text-3xl leading-tight">&quot;You are welcome here.&quot;</p><p className="mt-4 max-w-sm text-sm leading-6 text-church-muted">No matter where you are in your journey, there is room for you in this family.</p><p className="mt-8 flex items-start gap-3 text-sm leading-6 text-church-muted"><MapPin className="mt-1 size-4 shrink-0 text-church-brand" />Purok 1, Baliti, City of San Fernando, Pampanga</p></div>
         </section>
       </main>
-      <footer className="border-t border-church-line px-5 py-8 lg:px-10"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 text-sm text-church-muted sm:flex-row"><p className="max-w-lg font-medium text-church-ink">The Highest Tabernacle of Jesus Christ Ministry Int'l</p><div className="flex flex-wrap items-center gap-5"><p>© 2026 All Rights Reserved.</p>{settings.gmailContact.trim() && <a href={`mailto:${settings.gmailContact.trim()}`} className="font-semibold text-church-brand hover:underline">{settings.gmailContact.trim()}</a>}{settings.facebookPage && facebookHref !== '#' && <a href={facebookHref} target="_blank" rel="noreferrer" className="font-semibold text-church-brand hover:underline">Facebook page</a>}</div></div></footer>
+      <footer className="border-t border-church-line px-5 py-8 lg:px-10"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 text-sm text-church-muted sm:flex-row"><p className="max-w-lg font-medium text-church-ink">The Highest Tabernacle of Jesus Christ Ministry Int&apos;l</p><div className="flex flex-wrap items-center gap-5"><p>© 2026 All Rights Reserved.</p>{settings.gmailContact.trim() && <a href={`mailto:${settings.gmailContact.trim()}`} className="font-semibold text-church-brand hover:underline">{settings.gmailContact.trim()}</a>}{settings.facebookPage && facebookHref !== '#' && <a href={facebookHref} target="_blank" rel="noreferrer" className="font-semibold text-church-brand hover:underline">Facebook page</a>}</div></div></footer>
     </div>
   )
 }
