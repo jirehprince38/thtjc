@@ -1,5 +1,6 @@
 export const SETTINGS_STORAGE_KEY = 'thtjc-site-settings-v1'
 export const SETTINGS_EVENT = 'thtjc-site-settings-change'
+const SETTINGS_CHANNEL = 'thtjc-site-settings-channel'
 
 export type ContentSection = 'hero' | 'welcome' | 'services' | 'contact'
 export type ImagePair = [string, string]
@@ -44,6 +45,26 @@ export type PrayerCalendarContent = {
   months: PrayerCalendarMonth[]
 }
 
+export type NewsItem = {
+  id: string
+  title: string
+  description: string
+  category: string
+  date: string
+  image: string
+  videoUrl: string
+  linkUrl: string
+  linkLabel: string
+  visible: boolean
+}
+
+export type YouTubeEmbedInfo = {
+  embedUrl: string
+  watchUrl: string
+  videoId?: string
+  channelId?: string
+}
+
 export type SiteSettings = {
   logoUrl: string
   prayerTitle: string
@@ -51,6 +72,7 @@ export type SiteSettings = {
   prayerLeaderName: string
   prayerLink: string
   prayerRecordingLink: string
+  youtubeLiveUrl: string
   prayerStartsAt: string
   returnTime: string
   prayerOpen: boolean
@@ -59,6 +81,7 @@ export type SiteSettings = {
   announcementTitle: string
   announcementText: string
   announcementImage: string
+  newsItems: NewsItem[]
   services: EditableService[]
   prayerCalendar: PrayerCalendarContent
   sectionImages: Record<ContentSection, ImagePair>
@@ -72,6 +95,7 @@ export const initialSettings: SiteSettings = {
   prayerLeaderName: '',
   prayerLink: 'https://meet.google.com/',
   prayerRecordingLink: '',
+  youtubeLiveUrl: '',
   prayerStartsAt: '',
   returnTime: '9:00 PM',
   prayerOpen: true,
@@ -80,6 +104,7 @@ export const initialSettings: SiteSettings = {
   announcementTitle: 'News & Announcement',
   announcementText: '',
   announcementImage: '',
+  newsItems: [],
   services: [
     { id: 'sunday', label: 'Sunday Celebration', time: '08:00', detail: 'Every Sunday', visible: true },
     { id: 'midweek', label: 'Mid-week Service', time: '19:00', detail: 'Every Wednesday', visible: true },
@@ -126,133 +151,220 @@ initialSettings.prayerCalendar.months = [
   { id: '2026-11', label: 'November 2026', theme: 'DO LESS, DO MORE', introduction: 'Ang tunay na revival ay nagsisimula kapag binabawasan natin ang mga bagay na humahadlang sa ating relasyon sa Diyos.', verseText: 'But seek first the kingdom of God and his righteousness.', verseReference: 'Matthew 6:33', entries: novemberPrayerCalendarEntries },
 ]
 
+export function normalizeWebUrl(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed
+  if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(trimmed)) return `https://${trimmed}`
+  return trimmed
+}
+
+export function parseYouTubeEmbed(value: string): YouTubeEmbedInfo | null {
+  const raw = value.trim()
+  if (!raw) return null
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) {
+    return {
+      embedUrl: `https://www.youtube.com/embed/${raw}`,
+      watchUrl: `https://www.youtube.com/watch?v=${raw}`,
+      videoId: raw,
+    }
+  }
+  try {
+    const url = new URL(normalizeWebUrl(raw))
+    const host = url.hostname.replace(/^www\./i, '').toLowerCase()
+    let videoId = ''
+    if (host === 'youtu.be') {
+      videoId = url.pathname.split('/').filter(Boolean)[0] || ''
+    } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      if (url.pathname === '/watch') {
+        videoId = url.searchParams.get('v') || ''
+      } else {
+        const parts = url.pathname.split('/').filter(Boolean)
+        if (parts[0] === 'live' || parts[0] === 'embed' || parts[0] === 'shorts') {
+          videoId = parts[1] || ''
+        } else if (parts[0] === 'channel' && parts[1] && (parts[2] === 'live' || parts.length === 2)) {
+          const channelId = parts[1]
+          return {
+            embedUrl: `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(channelId)}`,
+            watchUrl: `https://www.youtube.com/channel/${encodeURIComponent(channelId)}/live`,
+            channelId,
+          }
+        } else if (url.pathname === '/embed/live_stream') {
+          const channelId = url.searchParams.get('channel') || ''
+          if (channelId) {
+            return {
+              embedUrl: `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(channelId)}`,
+              watchUrl: `https://www.youtube.com/channel/${encodeURIComponent(channelId)}/live`,
+              channelId,
+            }
+          }
+        }
+      }
+    }
+    if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      return {
+        embedUrl: `https://www.youtube.com/embed/${videoId}`,
+        watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+        videoId,
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+export function normalizeSiteSettings(parsed: Partial<SiteSettings>): SiteSettings {
+  const sectionImages = { ...initialSettings.sectionImages }
+  for (const section of Object.keys(sectionImages) as ContentSection[]) {
+    const pair = parsed.sectionImages?.[section]
+    if (Array.isArray(pair)) {
+      sectionImages[section] = [String(pair[0] || ''), String(pair[1] || '')]
+    }
+  }
+
+  const calendar = parsed.prayerCalendar
+  const normalizeEntry = (entry: Partial<EditablePrayerCalendarEntry>, index: number) => {
+    const fallback = initialSettings.prayerCalendar.entries[index] || {
+      id: 'calendar-day-' + (index + 1), date: '', day: '', preacher: '', openingPrayer: '',
+      topic: '', scripture: '', character: '', reflection: '', prayerFocus: '',
+    }
+    return {
+      ...fallback,
+      ...entry,
+      id: String(entry.id ?? fallback.id),
+      date: String(entry.date ?? ''),
+      day: String(entry.day ?? ''),
+      preacher: String(entry.preacher ?? ''),
+      openingPrayer: String(entry.openingPrayer ?? ''),
+      topic: String(entry.topic ?? ''),
+      scripture: String(entry.scripture ?? ''),
+      character: String(entry.character ?? ''),
+      reflection: String(entry.reflection ?? ''),
+      prayerFocus: String(entry.prayerFocus ?? ''),
+    }
+  }
+  const calendarEntries = Array.isArray(calendar?.entries)
+    ? calendar.entries.map(normalizeEntry)
+    : initialSettings.prayerCalendar.entries
+  const entriesByMonth = new Map<string, EditablePrayerCalendarEntry[]>()
+  for (const entry of calendarEntries) {
+    const match = entry.date.match(/^(January|February|March|April|May|June|July|August|September|October|November|December)\b/i)
+    const key = match?.[1].toLowerCase() || 'other'
+    entriesByMonth.set(key, [...(entriesByMonth.get(key) || []), entry])
+  }
+  const metadataMonth = entriesByMonth.has('october')
+    ? 'october'
+    : entriesByMonth.keys().next().value || 'october'
+  const calendarMonths = Array.isArray(calendar?.months)
+    ? calendar.months.map((month, index) => {
+        const fallback = initialSettings.prayerCalendar.months[index] || {
+          id: 'calendar-month-' + (index + 1), label: 'Calendar month ' + (index + 1), theme: '',
+          introduction: '', verseText: '', verseReference: '', entries: [],
+        }
+        const monthEntries = Array.isArray(month.entries) ? month.entries.map(normalizeEntry) : fallback.entries
+        return {
+          ...fallback,
+          ...month,
+          id: String(month.id ?? fallback.id),
+          label: String(month.label ?? fallback.label),
+          theme: String(month.theme ?? ''),
+          introduction: String(month.introduction ?? ''),
+          verseText: String(month.verseText ?? ''),
+          verseReference: String(month.verseReference ?? ''),
+          entries: monthEntries,
+        }
+      })
+    : (() => {
+        const legacyMonths = initialSettings.prayerCalendar.months.map((defaultMonth) => {
+          const monthName = defaultMonth.label.split(' ')[0].toLowerCase()
+          const metadataIsForThisMonth = monthName === metadataMonth
+          const groupedEntries = entriesByMonth.get(monthName)
+          const isNovember = monthName === 'november'
+          return {
+            ...defaultMonth,
+            theme: metadataIsForThisMonth ? String(calendar?.theme ?? defaultMonth.theme) : defaultMonth.theme,
+            verseText: metadataIsForThisMonth ? String(calendar?.verseText ?? defaultMonth.verseText) : defaultMonth.verseText,
+            verseReference: metadataIsForThisMonth ? String(calendar?.verseReference ?? defaultMonth.verseReference) : defaultMonth.verseReference,
+            entries: groupedEntries || (isNovember ? defaultMonth.entries : Array.isArray(calendar?.entries) ? [] : defaultMonth.entries),
+          }
+        })
+        const knownMonths = new Set(legacyMonths.map((month) => month.label.split(' ')[0].toLowerCase()))
+        const otherMonths = [...entriesByMonth.entries()]
+          .filter(([name]) => !knownMonths.has(name))
+          .map(([name, entries]) => ({
+            id: name === 'other' ? 'unsorted-2026' : name + '-2026',
+            label: name === 'other' ? 'Other dates' : name[0].toUpperCase() + name.slice(1) + ' 2026',
+            theme: String(calendar?.theme ?? ''), introduction: '',
+            verseText: String(calendar?.verseText ?? ''), verseReference: String(calendar?.verseReference ?? ''), entries,
+          }))
+        return [...legacyMonths, ...otherMonths]
+      })()
+  const prayerCalendar = {
+    ...initialSettings.prayerCalendar,
+    ...calendar,
+    title: String(calendar?.title ?? initialSettings.prayerCalendar.title),
+    theme: String(calendar?.theme ?? initialSettings.prayerCalendar.theme),
+    verseText: String(calendar?.verseText ?? initialSettings.prayerCalendar.verseText),
+    verseReference: String(calendar?.verseReference ?? initialSettings.prayerCalendar.verseReference),
+    entries: calendarMonths.flatMap((month) => month.entries),
+    months: calendarMonths,
+  }
+
+  const newsItems: NewsItem[] = Array.isArray(parsed.newsItems)
+    ? parsed.newsItems.map((item, index) => ({
+        id: String(item?.id || `news-${index + 1}`),
+        title: String(item?.title || ''),
+        description: String(item?.description || ''),
+        category: String(item?.category || ''),
+        date: String(item?.date || ''),
+        image: String(item?.image || ''),
+        videoUrl: String(item?.videoUrl || ''),
+        linkUrl: normalizeWebUrl(String(item?.linkUrl || '')),
+        linkLabel: String(item?.linkLabel || ''),
+        visible: item?.visible !== false,
+      }))
+    : []
+
+  return {
+    ...initialSettings,
+    ...parsed,
+    prayerCalendar,
+    prayerLeaderName: String(parsed.prayerLeaderName || ''),
+    prayerLink: normalizeWebUrl(String(parsed.prayerLink ?? initialSettings.prayerLink)) || initialSettings.prayerLink,
+    gmailContact: String(parsed.gmailContact || ''),
+    prayerRecordingLink: normalizeWebUrl(String(parsed.prayerRecordingLink || '')),
+    youtubeLiveUrl: String(parsed.youtubeLiveUrl || '').trim(),
+    facebookPage: normalizeWebUrl(String(parsed.facebookPage || '')),
+    announcementTitle: String(parsed.announcementTitle ?? initialSettings.announcementTitle),
+    announcementText: String(parsed.announcementText ?? ''),
+    announcementImage: String(parsed.announcementImage ?? ''),
+    newsItems,
+    services: Array.isArray(parsed.services)
+      ? parsed.services.map((service, index) => ({
+          ...initialSettings.services[index % initialSettings.services.length],
+          ...service,
+          id: String(service.id || `service-${index + 1}`),
+          label: String(service.label || ''),
+          time: String(service.time || ''),
+          detail: String(service.detail || ''),
+          visible: service.visible !== false,
+        }))
+      : initialSettings.services,
+    sectionImages,
+  }
+}
+
+let latestMemorySettings: SiteSettings | null = null
+
 export function readSiteSettings(): SiteSettings {
   if (typeof window === 'undefined') return initialSettings
+  if (latestMemorySettings) return latestMemorySettings
 
   try {
     const stored = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (!stored) return initialSettings
-
-    const parsed = JSON.parse(stored) as Partial<SiteSettings>
-    const sectionImages = { ...initialSettings.sectionImages }
-    for (const section of Object.keys(sectionImages) as ContentSection[]) {
-      const pair = parsed.sectionImages?.[section]
-      if (Array.isArray(pair)) {
-        sectionImages[section] = [String(pair[0] || ''), String(pair[1] || '')]
-      }
-    }
-
-    const calendar = parsed.prayerCalendar
-    const normalizeEntry = (entry: Partial<EditablePrayerCalendarEntry>, index: number) => {
-      const fallback = initialSettings.prayerCalendar.entries[index] || {
-        id: 'calendar-day-' + (index + 1), date: '', day: '', preacher: '', openingPrayer: '',
-        topic: '', scripture: '', character: '', reflection: '', prayerFocus: '',
-      }
-      return {
-        ...fallback,
-        ...entry,
-        id: String(entry.id ?? fallback.id),
-        date: String(entry.date ?? ''),
-        day: String(entry.day ?? ''),
-        preacher: String(entry.preacher ?? ''),
-        openingPrayer: String(entry.openingPrayer ?? ''),
-        topic: String(entry.topic ?? ''),
-        scripture: String(entry.scripture ?? ''),
-        character: String(entry.character ?? ''),
-        reflection: String(entry.reflection ?? ''),
-        prayerFocus: String(entry.prayerFocus ?? ''),
-      }
-    }
-    const calendarEntries = Array.isArray(calendar?.entries)
-      ? calendar.entries.map(normalizeEntry)
-      : initialSettings.prayerCalendar.entries
-    const entriesByMonth = new Map<string, EditablePrayerCalendarEntry[]>()
-    for (const entry of calendarEntries) {
-      const match = entry.date.match(/^(January|February|March|April|May|June|July|August|September|October|November|December)\b/i)
-      const key = match?.[1].toLowerCase() || 'other'
-      entriesByMonth.set(key, [...(entriesByMonth.get(key) || []), entry])
-    }
-    const metadataMonth = entriesByMonth.has('october')
-      ? 'october'
-      : entriesByMonth.keys().next().value || 'october'
-    const calendarMonths = Array.isArray(calendar?.months)
-      ? calendar.months.map((month, index) => {
-          const fallback = initialSettings.prayerCalendar.months[index] || {
-            id: 'calendar-month-' + (index + 1), label: 'Calendar month ' + (index + 1), theme: '',
-            introduction: '', verseText: '', verseReference: '', entries: [],
-          }
-          const monthEntries = Array.isArray(month.entries) ? month.entries.map(normalizeEntry) : fallback.entries
-          return {
-            ...fallback,
-            ...month,
-            id: String(month.id ?? fallback.id),
-            label: String(month.label ?? fallback.label),
-            theme: String(month.theme ?? ''),
-            introduction: String(month.introduction ?? ''),
-            verseText: String(month.verseText ?? ''),
-            verseReference: String(month.verseReference ?? ''),
-            entries: monthEntries,
-          }
-        })
-      : (() => {
-          const legacyMonths = initialSettings.prayerCalendar.months.map((defaultMonth) => {
-            const monthName = defaultMonth.label.split(' ')[0].toLowerCase()
-            const metadataIsForThisMonth = monthName === metadataMonth
-            const groupedEntries = entriesByMonth.get(monthName)
-            const isNovember = monthName === 'november'
-            return {
-              ...defaultMonth,
-              theme: metadataIsForThisMonth ? String(calendar?.theme ?? defaultMonth.theme) : defaultMonth.theme,
-              verseText: metadataIsForThisMonth ? String(calendar?.verseText ?? defaultMonth.verseText) : defaultMonth.verseText,
-              verseReference: metadataIsForThisMonth ? String(calendar?.verseReference ?? defaultMonth.verseReference) : defaultMonth.verseReference,
-              entries: groupedEntries || (isNovember ? defaultMonth.entries : Array.isArray(calendar?.entries) ? [] : defaultMonth.entries),
-            }
-          })
-          const knownMonths = new Set(legacyMonths.map((month) => month.label.split(' ')[0].toLowerCase()))
-          const otherMonths = [...entriesByMonth.entries()]
-            .filter(([name]) => !knownMonths.has(name))
-            .map(([name, entries]) => ({
-              id: name === 'other' ? 'unsorted-2026' : name + '-2026',
-              label: name === 'other' ? 'Other dates' : name[0].toUpperCase() + name.slice(1) + ' 2026',
-              theme: String(calendar?.theme ?? ''), introduction: '',
-              verseText: String(calendar?.verseText ?? ''), verseReference: String(calendar?.verseReference ?? ''), entries,
-            }))
-          return [...legacyMonths, ...otherMonths]
-        })()
-    const prayerCalendar = {
-      ...initialSettings.prayerCalendar,
-      ...calendar,
-      title: String(calendar?.title ?? initialSettings.prayerCalendar.title),
-      theme: String(calendar?.theme ?? initialSettings.prayerCalendar.theme),
-      verseText: String(calendar?.verseText ?? initialSettings.prayerCalendar.verseText),
-      verseReference: String(calendar?.verseReference ?? initialSettings.prayerCalendar.verseReference),
-      entries: calendarMonths.flatMap((month) => month.entries),
-      months: calendarMonths,
-    }
-
-    return {
-      ...initialSettings,
-      ...parsed,
-      prayerCalendar,
-      prayerLeaderName: String(parsed.prayerLeaderName || ''),
-      gmailContact: String(parsed.gmailContact || ''),
-      prayerRecordingLink: String(parsed.prayerRecordingLink || ''),
-      announcementTitle: String(parsed.announcementTitle ?? initialSettings.announcementTitle),
-      announcementText: String(parsed.announcementText ?? ''),
-      announcementImage: String(parsed.announcementImage ?? ''),
-      services: Array.isArray(parsed.services)
-        ? parsed.services.map((service, index) => ({
-            ...initialSettings.services[index % initialSettings.services.length],
-            ...service,
-            id: String(service.id || `service-${index + 1}`),
-            label: String(service.label || ''),
-            time: String(service.time || ''),
-            detail: String(service.detail || ''),
-            visible: service.visible !== false,
-          }))
-        : initialSettings.services,
-      sectionImages,
-    }
+    return normalizeSiteSettings(JSON.parse(stored) as Partial<SiteSettings>)
   } catch {
     return initialSettings
   }
@@ -263,28 +375,74 @@ const REMOTE_URL = 'https://uyvzaowcbpvyhyvzrccj.supabase.co/rest/v1/site_settin
 const REMOTE_KEY = 'sb_publishable_DVuX2f0iSzSIwgXuAUO56A_DdcUN05B'
 const remoteHeaders = { apikey: REMOTE_KEY, 'Content-Type': 'application/json' }
 
-function cacheLocally(settings: SiteSettings) {
+function stripDataImages(settings: SiteSettings): SiteSettings {
+  const dropData = (val: string) => (val.startsWith('data:') ? '' : val)
+  return {
+    ...settings,
+    logoUrl: dropData(settings.logoUrl),
+    announcementImage: dropData(settings.announcementImage),
+    newsItems: settings.newsItems.map((item) => ({ ...item, image: dropData(item.image) })),
+    sectionImages: {
+      hero: [dropData(settings.sectionImages.hero[0]), dropData(settings.sectionImages.hero[1])],
+      welcome: [dropData(settings.sectionImages.welcome[0]), dropData(settings.sectionImages.welcome[1])],
+      services: [dropData(settings.sectionImages.services[0]), dropData(settings.sectionImages.services[1])],
+      contact: [dropData(settings.sectionImages.contact[0]), dropData(settings.sectionImages.contact[1])],
+    },
+  }
+}
+
+function cacheLocally(settings: SiteSettings, broadcast = false) {
+  latestMemorySettings = settings
   try {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
   } catch {
-    // ignore full storage; remote copy is the source of truth
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(stripDataImages(settings)))
+    } catch {
+      // ignore full storage; remote copy and in-memory state are the source of truth
+    }
   }
   window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: settings }))
+  if (broadcast && typeof BroadcastChannel !== 'undefined') {
+    try {
+      const channel = new BroadcastChannel(SETTINGS_CHANNEL)
+      channel.postMessage(settings)
+      channel.close()
+    } catch {
+      // ignore BroadcastChannel errors
+    }
+  }
+}
+
+export function subscribeSettingsChannel(onSettings: (settings: SiteSettings) => void) {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return () => {}
+  try {
+    const channel = new BroadcastChannel(SETTINGS_CHANNEL)
+    channel.onmessage = (event) => {
+      if (event.data && typeof event.data === 'object') {
+        const normalized = normalizeSiteSettings(event.data as Partial<SiteSettings>)
+        latestMemorySettings = normalized
+        onSettings(normalized)
+      }
+    }
+    return () => channel.close()
+  } catch {
+    return () => {}
+  }
 }
 
 export async function loadRemoteSettings(): Promise<SiteSettings> {
   try {
-    const res = await fetch(`${REMOTE_URL}?id=eq.1&select=data`, {
-      headers: remoteHeaders,
+    const res = await fetch(`${REMOTE_URL}?id=eq.1&select=data&_=${Date.now()}`, {
+      headers: { ...remoteHeaders, 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
       cache: 'no-store',
     })
     if (!res.ok) return readSiteSettings()
     const rows = (await res.json()) as { data: Partial<SiteSettings> }[]
     const data = rows[0]?.data
     if (data && Object.keys(data).length > 0) {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(data))
-      const settings = readSiteSettings()
-      window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: settings }))
+      const settings = normalizeSiteSettings(data)
+      cacheLocally(settings, false)
       return settings
     }
   } catch {
@@ -294,13 +452,15 @@ export async function loadRemoteSettings(): Promise<SiteSettings> {
 }
 
 export async function saveSiteSettings(settings: SiteSettings) {
+  const normalized = normalizeSiteSettings(settings)
   const res = await fetch(`${REMOTE_URL}?id=eq.1`, {
     method: 'PATCH',
     headers: { ...remoteHeaders, Prefer: 'return=minimal' },
-    body: JSON.stringify({ data: settings, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ data: normalized, updated_at: new Date().toISOString() }),
   })
   if (!res.ok) throw new Error(`Save failed [${res.status}]: ${await res.text()}`)
-  cacheLocally(settings)
+  cacheLocally(normalized, true)
+  return normalized
 }
 
 // Next nightly prayer: every day at 9:00 PM Philippine time (UTC+8, no DST).
@@ -333,4 +493,4 @@ export function safeImageUrl(value: string) {
   } catch {
     return false
   }
-}
+        }
