@@ -12,7 +12,7 @@ export default function Page() {
         </p>
         <div className="mx-auto mt-3 inline-block rounded-lg border-2 border-church-brand p-1 shadow-md">
           <a
-            href="https://meet.google.com/pfw-zjho-nhf"
+            href="https://meet.google.com/mkh-qwaj-vgy"
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-12 items-center justify-center rounded-md bg-church-brand px-6 py-3 text-sm font-semibold text-church-on-brand transition-colors hover:opacity-90"
