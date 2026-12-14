@@ -324,45 +324,18 @@ export default function AdminPanel() {
           This admin page is not password-protected. Saved settings are shared online and visible to all visitors.
         </aside>
 
+        <nav aria-label="Admin sections" className="mt-5 flex flex-wrap gap-2 print:hidden">
+          <a href="#online-prayer" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">Online Prayer &amp; YouTube Live</a>
+          <a href="#news-updates" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">News &amp; Updates</a>
+          <a href="#logo-pictures" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">Logo &amp; Pictures</a>
+          <a href="#prayer-calendar" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">Prayer Calendar</a>
+          <a href="#services" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">Service Schedule</a>
+          <a href="#other-links" className="rounded-full border border-[#b9c6bb] bg-white px-4 py-2 text-xs font-semibold text-[#1c5b4d] hover:bg-[#eef2ec]">Other Links</a>
+        </nav>
+
         <div className="mt-8 space-y-8">
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
-            <h2 className="font-serif text-2xl">Logo</h2>
-            <p className="mt-1 text-sm text-[#59615b]">Use an image URL or upload an image (10,000 KB max).</p>
-            <div className="mt-5">
-              <ImageEditor
-                title="Church logo"
-                value={settings.logoUrl}
-                onUrlChange={(value) => update({ logoUrl: value })}
-                onFile={(file) => void setUploadedImage((value) => update({ logoUrl: value }), file)}
-              />
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
-            <h2 className="font-serif text-2xl">Two pictures for each text section</h2>
-            <p className="mt-1 text-sm text-[#59615b]">Add a web image URL or upload a small image for each slot.</p>
-            <div className="mt-5 space-y-6">
-              {imageSections.map((section) => (
-                <div key={section.id}>
-                  <h3 className="mb-3 text-sm font-semibold">{section.label}</h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {settings.sectionImages[section.id].map((value, index) => (
-                      <ImageEditor
-                        key={`${section.id}-${index}`}
-                        title={`Picture ${index + 1}`}
-                        value={value}
-                        onUrlChange={(next) => updateImages(section.id, index, next)}
-                        onFile={(file) => void setUploadedImage((next) => updateImages(section.id, index, next), file)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
-            <h2 className="font-serif text-2xl">Online prayer</h2>
+          <section id="online-prayer" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+            <h2 className="font-serif text-2xl">Online prayer &amp; YouTube Live</h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <label className="flex items-center justify-between rounded-xl border border-[#d9ddd7] p-4">
                 <span>
@@ -396,13 +369,13 @@ export default function AdminPanel() {
               </label>
 
               <label>
-                <span className="text-sm font-semibold">Online prayer link</span>
+                <span className="text-sm font-semibold">Online prayer link (Google Meet)</span>
                 <input type="url" value={settings.prayerLink} onChange={(event) => update({ prayerLink: event.target.value })} placeholder="https://meet.google.com/..." className={inputClass} />
               </label>
 
-              <div className="sm:col-span-2 rounded-xl border border-[#d9ddd7] bg-[#f7f5f0]/60 p-4">
+              <div className="sm:col-span-2 rounded-xl border border-[#1c5b4d]/25 bg-[#f7f5f0]/80 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="youtube-live-input" className="text-sm font-semibold">YouTube Live link or Video ID</label>
+                  <label htmlFor="youtube-live-input" className="text-sm font-semibold text-[#1c5b4d]">YouTube Live link or Video ID</label>
                   {settings.youtubeLiveUrl && (
                     <button type="button" onClick={() => update({ youtubeLiveUrl: '' })} className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline">
                       <X className="size-3.5" /> Clear live
@@ -437,7 +410,7 @@ export default function AdminPanel() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+          <section id="news-updates" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 font-serif text-2xl"><Newspaper className="size-5 text-[#1c5b4d]" /> News &amp; Updates</h2>
@@ -507,7 +480,43 @@ export default function AdminPanel() {
             </div>
           </section>
 
+          <section id="logo-pictures" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+            <h2 className="font-serif text-2xl">Logo</h2>
+            <p className="mt-1 text-sm text-[#59615b]">Use an image URL or upload an image (10,000 KB max).</p>
+            <div className="mt-5">
+              <ImageEditor
+                title="Church logo"
+                value={settings.logoUrl}
+                onUrlChange={(value) => update({ logoUrl: value })}
+                onFile={(file) => void setUploadedImage((value) => update({ logoUrl: value }), file)}
+              />
+            </div>
+          </section>
+
           <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+            <h2 className="font-serif text-2xl">Two pictures for each text section</h2>
+            <p className="mt-1 text-sm text-[#59615b]">Add a web image URL or upload a small image for each slot.</p>
+            <div className="mt-5 space-y-6">
+              {imageSections.map((section) => (
+                <div key={section.id}>
+                  <h3 className="mb-3 text-sm font-semibold">{section.label}</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {settings.sectionImages[section.id].map((value, index) => (
+                      <ImageEditor
+                        key={`${section.id}-${index}`}
+                        title={`Picture ${index + 1}`}
+                        value={value}
+                        onUrlChange={(next) => updateImages(section.id, index, next)}
+                        onFile={(file) => void setUploadedImage((next) => updateImages(section.id, index, next), file)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section id="prayer-calendar" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-serif text-2xl">THTJC Prayer Calendar</h2>
@@ -570,7 +579,7 @@ export default function AdminPanel() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+          <section id="services" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-serif text-2xl">Service schedule</h2>
@@ -596,7 +605,7 @@ export default function AdminPanel() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
+          <section id="other-links" className="rounded-2xl border border-[#d9ddd7] bg-white p-5 sm:p-7">
             <h2 className="font-serif text-2xl">Other links</h2>
             <label className="mt-5 block">
               <span className="text-sm font-semibold">Gmail contact (shown at the bottom of the page)</span>
@@ -625,4 +634,4 @@ export default function AdminPanel() {
       )}
     </main>
   )
-        }
+}
