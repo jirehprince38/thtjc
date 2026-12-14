@@ -433,7 +433,7 @@ export function subscribeSettingsChannel(onSettings: (settings: SiteSettings) =>
 
 export async function loadRemoteSettings(): Promise<SiteSettings> {
   try {
-    const res = await fetch(`${REMOTE_URL}?id=eq.1&select=data&_=${Date.now()}`, {
+    const res = await fetch(`${REMOTE_URL}?id=eq.1&select=data`, {
       headers: { ...remoteHeaders, 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
       cache: 'no-store',
     })
