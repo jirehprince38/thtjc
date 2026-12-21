@@ -164,13 +164,12 @@ export function ChurchSite() {
             <a className={navigationLink} href="#welcome">Welcome</a>
             <a className={navigationLink} href="/news">News</a>
             <a className={navigationLink} href="/prayer-calendar">Prayer Calendar</a>
-            <a className={navigationLink} href="/prayer-wall">Prayer Wall</a>
             <a className={navigationLink} href="#services">Services</a>
             <a className={navigationLink} href="#contact">Contact</a>
           </nav>
           <button className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-church-line bg-church-surface text-church-brand md:hidden" aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileNavOpen} aria-controls="church-mobile-nav" onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}</button>
         </div>
-        {mobileNavOpen && <nav id="church-mobile-nav" className="border-t border-church-line bg-church-paper px-5 py-3 md:hidden" aria-label="Mobile navigation"><div className="flex flex-col gap-1"><a className={navigationLink} href="#welcome" onClick={() => setMobileNavOpen(false)}>Welcome</a><a className={navigationLink} href="/news" onClick={() => setMobileNavOpen(false)}>News</a><a className={navigationLink} href="/prayer-calendar" onClick={() => setMobileNavOpen(false)}>Prayer Calendar</a><a className={navigationLink} href="/prayer-wall" onClick={() => setMobileNavOpen(false)}>Prayer Wall</a><a className={navigationLink} href="#services" onClick={() => setMobileNavOpen(false)}>Services</a><a className={navigationLink} href="#contact" onClick={() => setMobileNavOpen(false)}>Contact</a></div></nav>}
+        {mobileNavOpen && <nav id="church-mobile-nav" className="border-t border-church-line bg-church-paper px-5 py-3 md:hidden" aria-label="Mobile navigation"><div className="flex flex-col gap-1"><a className={navigationLink} href="#welcome" onClick={() => setMobileNavOpen(false)}>Welcome</a><a className={navigationLink} href="/news" onClick={() => setMobileNavOpen(false)}>News</a><a className={navigationLink} href="/prayer-calendar" onClick={() => setMobileNavOpen(false)}>Prayer Calendar</a><a className={navigationLink} href="#services" onClick={() => setMobileNavOpen(false)}>Services</a><a className={navigationLink} href="#contact" onClick={() => setMobileNavOpen(false)}>Contact</a></div></nav>}
       </header>
       <main id="top">
         <section className="border-b border-church-line">
@@ -245,8 +244,8 @@ export function ChurchSite() {
           <SectionPhotos images={settings.sectionImages.services} label="Services" />
         </div></section>
         <section id="contact" className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:px-10 lg:py-20">
-          <div><p className="text-xs font-semibold uppercase tracking-widest text-church-gold">We&apos;d love to hear from you</p><h2 className="mt-4 max-w-lg font-serif text-4xl leading-tight sm:text-5xl">Share your prayer request</h2><p className="mt-4 max-w-lg leading-7 text-church-muted">Send your name and prayer request below. It will be posted on our <a href="/prayer-wall" className="font-semibold text-church-brand underline underline-offset-4 hover:text-church-brand-deep">Prayer Wall</a> so we can pray for you.</p>
-            {submitNotice && <p role="status" className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-church-line bg-church-soft px-4 py-3 text-sm font-medium text-church-brand"><span>{submitNotice}</span><a href="/prayer-wall" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4">View Prayer Wall <ArrowRight className="size-3.5" /></a></p>}
+          <div><p className="text-xs font-semibold uppercase tracking-widest text-church-gold">We&apos;d love to hear from you</p><h2 className="mt-4 max-w-lg font-serif text-4xl leading-tight sm:text-5xl">Share your prayer request</h2><p className="mt-4 max-w-lg leading-7 text-church-muted">Send your name and prayer request below so our prayer team can pray with you privately.</p>
+            {submitNotice && <p role="status" className="mt-5 rounded-xl border border-church-line bg-church-soft px-4 py-3 text-sm font-medium text-church-brand">{submitNotice}</p>}
             <form className="mt-7 max-w-lg space-y-4 rounded-2xl border border-church-line bg-church-surface p-6 shadow-sm sm:p-7" onSubmit={async (event) => {
               event.preventDefault()
               const form = event.currentTarget
@@ -267,8 +266,8 @@ export function ChurchSite() {
               <p className="mt-7 flex items-start gap-3 text-sm leading-6 text-church-muted"><MapPin className="mt-1 size-4 shrink-0 text-church-brand" />Purok 1, Baliti, City of San Fernando, Pampanga</p>
             </div>
             <div className="mt-8 flex flex-wrap gap-3 border-t border-church-line pt-6">
-              <a href="/prayer-wall" className="inline-flex items-center gap-2 rounded-xl border border-church-line bg-church-surface px-4 py-2.5 text-sm font-semibold text-church-brand hover:bg-church-paper">Prayer Wall <ArrowUpRight className="size-4" /></a>
               <a href="/prayer-calendar" className="inline-flex items-center gap-2 rounded-xl border border-church-line bg-church-surface px-4 py-2.5 text-sm font-semibold text-church-brand hover:bg-church-paper">Prayer Calendar <ArrowUpRight className="size-4" /></a>
+              <a href="/news" className="inline-flex items-center gap-2 rounded-xl border border-church-line bg-church-surface px-4 py-2.5 text-sm font-semibold text-church-brand hover:bg-church-paper">News <ArrowUpRight className="size-4" /></a>
             </div>
           </div>
         </section>
@@ -282,7 +281,6 @@ export function ChurchSite() {
           <div className="flex flex-wrap items-center gap-5">
             <a href="/news" className="font-medium hover:text-church-brand">News</a>
             <a href="/prayer-calendar" className="font-medium hover:text-church-brand">Prayer Calendar</a>
-            <a href="/prayer-wall" className="font-medium hover:text-church-brand">Prayer Wall</a>
             {settings.gmailContact.trim() && <a href={`mailto:${settings.gmailContact.trim()}`} className="font-semibold text-church-brand hover:underline">{settings.gmailContact.trim()}</a>}
             {settings.facebookPage && facebookHref !== '#' && <a href={facebookHref} target="_blank" rel="noreferrer" className="font-semibold text-church-brand hover:underline">Facebook page</a>}
           </div>
