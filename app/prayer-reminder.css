@@ -1,8 +1,6 @@
-/* Keep the existing church colors and highlight the online prayer action. */
+/* Keep the existing church colors and refine the online prayer action and reminder card. */
 .church-site #top > section:first-child a.text-church-on-brand:first-child {
-  border: 2px solid var(--church-brand-deep);
-  outline: 1px solid var(--church-brand);
-  outline-offset: 4px;
+  box-shadow: 0 10px 24px -8px color-mix(in oklch, var(--church-brand) 45%, transparent);
   max-width: 100%;
   text-align: center;
 }
@@ -15,9 +13,10 @@
   padding: 1.25rem;
   border: 1px solid var(--church-line);
   border-left: 4px solid var(--church-brand);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--church-surface);
   color: var(--church-ink);
+  box-shadow: 0 18px 40px -16px rgba(15, 23, 20, 0.22);
   opacity: 0;
   transform: translateX(1rem);
   pointer-events: none;
@@ -30,7 +29,7 @@
 .prayer-reminder p { margin: 0; font-size: 0.875rem; line-height: 1.5; }
 .prayer-reminder strong, .prayer-reminder span { display: block; }
 .prayer-reminder span { color: var(--church-muted); margin-top: 0.25rem; }
-.prayer-reminder .prayer-reminder-close { position: absolute; top: 0.375rem; right: 0.375rem; color: var(--church-muted); }
+.prayer-reminder .prayer-reminder-close { position: absolute; top: 0.5rem; right: 0.5rem; color: var(--church-muted); }
 .prayer-reminder .prayer-reminder-close:hover { background: var(--church-soft); }
 .prayer-reminder > a { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; min-height: 2.25rem; color: var(--church-brand); font-size: 0.875rem; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .prayer-reminder { transition: none; transform: none; } }
