@@ -11,27 +11,31 @@
   --color-church-line: var(--church-line);
   --color-church-gold: var(--church-gold);
 }
+html { scroll-behavior: smooth; }
 .church-site {
   --church-paper: oklch(0.988 0.002 150);
   --church-surface: oklch(1 0 0);
-  --church-ink: oklch(0.24 0.019 160);
-  --church-muted: oklch(0.48 0.025 160);
-  --church-brand: oklch(0.40 0.07 166);
-  --church-brand-deep: oklch(0.32 0.055 166);
+  --church-ink: oklch(0.22 0.019 160);
+  --church-muted: oklch(0.46 0.025 160);
+  --church-brand: oklch(0.39 0.072 166);
+  --church-brand-deep: oklch(0.31 0.058 166);
   --church-on-brand: oklch(0.99 0.002 150);
   --church-soft: oklch(0.955 0.009 150);
-  --church-line: oklch(0.86 0.012 150);
-  --church-gold: oklch(0.49 0.075 78);
+  --church-line: oklch(0.87 0.012 150);
+  --church-gold: oklch(0.49 0.08 78);
   color-scheme: light;
-  font-family: 'Avenir Next', 'Segoe UI', Arial, sans-serif;
-  letter-spacing: 0;
+  font-family: var(--font-sans), 'Avenir Next', 'Segoe UI', Arial, sans-serif;
+  letter-spacing: -0.005em;
 }
-.church-site .font-serif { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; }
+.church-site .font-serif {
+  font-family: var(--font-serif), Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+}
 .church-site h1, .church-site h2 { text-wrap: balance; }
 .church-site p { text-wrap: pretty; }
 .church-site section[id], .church-site main[id] { scroll-margin-top: 6rem; }
-.church-site a, .church-site button { transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
-.church-site a:focus-visible, .church-site button:focus-visible { outline: 2px solid var(--church-brand); outline-offset: 5px; }
+.church-site a, .church-site button { transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.church-site a:focus-visible, .church-site button:focus-visible { outline: 2px solid var(--church-brand); outline-offset: 4px; }
 .church-site input, .church-site textarea { color: var(--church-ink); }
 .church-site img { display: block; }
 .church-site footer { background: var(--church-soft); }
@@ -40,5 +44,6 @@
   .church-announcement img { min-height: 120px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   .church-site *, .church-site *::before, .church-site *::after { transition: none !important; animation: none !important; }
 }
