@@ -463,7 +463,7 @@ export async function saveSiteSettings(settings: SiteSettings) {
   return normalized
 }
 
-// Next nightly prayer: every day at 9:00 PM Philippine time (UTC+8, no DST).
+// Next nightly prayer: every day except Wednesday at 9:00 PM Philippine time (UTC+8, no DST).
 export const PRAYER_HOUR_PH = 21
 export function nextPrayerTime(now = Date.now()) {
   const PH_OFFSET = 8 * 3600_000
@@ -472,6 +472,10 @@ export function nextPrayerTime(now = Date.now()) {
     Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), PRAYER_HOUR_PH) - PH_OFFSET
   // Keep showing "prayer time" for 1 hour after it starts
   if (now >= target + 3600_000) target += 86400_000
+  // No online prayer on Wednesdays (day 3 in UTC+8)
+  while (new Date(target + PH_OFFSET).getUTCDay() === 3) {
+    target += 86400_000
+  }
   return target
 }
 
