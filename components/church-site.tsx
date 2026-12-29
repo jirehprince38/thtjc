@@ -7,6 +7,10 @@ import { sendPrayerMessage } from '@/lib/prayer-messages'
 
 const MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Purok+1,+Baliti,+City+of+San+Fernando,+Pampanga'
 
+function isWednesdayPH(now = Date.now()) {
+  return new Date(now + 8 * 3600_000).getUTCDay() === 3
+}
+
 function safeWebLink(value: string, fallback = '#') {
   try {
     const url = new URL(value)
@@ -37,14 +41,15 @@ function PrayerCountdown({ startsAt }: { startsAt: string }) {
     return () => window.clearInterval(timer)
   }, [])
   if (!startsAt || now === null) return null
+  const wednesday = isWednesdayPH(now)
   const remaining = Math.max(0, Math.floor((nextPrayerTime(now) - now) / 1000))
   const days = Math.floor(remaining / 86400)
   const countdown = [days ? `${days}d` : '', `${String(Math.floor((remaining % 86400) / 3600)).padStart(2, '0')}h`, `${String(Math.floor((remaining % 3600) / 60)).padStart(2, '0')}m`, `${String(remaining % 60).padStart(2, '0')}s`].filter(Boolean).join(' ')
   return (
     <div className="inline-flex flex-col rounded-xl border border-church-line bg-church-surface px-4 py-3 shadow-xs">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-church-muted">Online prayer</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-church-muted">{wednesday ? 'Next online prayer' : 'Online prayer'}</span>
       <span className="mt-1 text-xl font-semibold tabular-nums text-church-brand">{remaining === 0 ? 'Prayer time has arrived' : countdown}</span>
-      <span className="mt-0.5 text-xs text-church-muted">{remaining === 0 ? 'Join us in prayer' : 'until we gather'}</span>
+      <span className="mt-0.5 text-xs text-church-muted">{wednesday ? 'No online prayer on Wednesdays' : remaining === 0 ? 'Join us in prayer' : 'until we gather'}</span>
     </div>
   )
 }
@@ -57,9 +62,7 @@ function LatestNewsSection({ items }: { items: NewsItem[] }) {
       <div className="mx-auto max-w-7xl px-5 py-16 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-church-gold">
-              <Sparkles className="size-3.5" /> Latest Updates
-            </p>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-church-gold"><Sparkles className="size-3.5" /> Latest Updates</p>
             <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Church News &amp; Announcements</h2>
           </div>
           <a href="/news" className="inline-flex items-center gap-2 rounded-full border border-church-line bg-church-surface px-4 py-2 text-sm font-semibold text-church-brand hover:bg-church-soft">
@@ -105,8 +108,10 @@ export function ChurchSite() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitNotice, setSubmitNotice] = useState('')
+  const [isWed, setIsWed] = useState(false)
   useEffect(() => {
     let active = true
+    setIsWed(isWednesdayPH())
     const applySettings = (next?: SiteSettings) => {
       if (!active) return
       setSettings(next ?? readSiteSettings())
@@ -122,7 +127,10 @@ export function ChurchSite() {
       })
     }
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') syncRemote()
+      if (document.visibilityState === 'visible') {
+        setIsWed(isWednesdayPH())
+        syncRemote()
+      }
     }
     applySettings()
     const fallbackTimer = window.setTimeout(() => {
@@ -130,7 +138,10 @@ export function ChurchSite() {
     }, 1500)
     syncRemote()
     const pollTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') syncRemote()
+      if (document.visibilityState === 'visible') {
+        setIsWed(isWednesdayPH())
+        syncRemote()
+      }
     }, 30_000)
     const unsubscribeChannel = subscribeSettingsChannel((next) => applySettings(next))
     window.addEventListener(SETTINGS_EVENT, handleEvent)
@@ -152,9 +163,16 @@ export function ChurchSite() {
   const facebookHref = safeWebLink(settings.facebookPage)
   const youtubeEmbed = parseYouTubeEmbed(settings.youtubeLiveUrl)
   const visibleNews = settings.newsItems.filter((item) => item.visible !== false)
+  const latestMonth = settings.prayerCalendar.months[settings.prayerCalendar.months.length - 1]
   const heroImage = settings.sectionImages.hero[0] || 'https://user42297.na.imgto.link/public/20261008/736a9af8009c0fb5a557476f-online-prayer-church-announcement.avif?__imgto_raw=1'
   return (
     <div className="church-site min-h-screen bg-church-paper text-church-ink">
+      <div className="hidden border-b border-church-line/70 bg-church-brand text-church-on-brand sm:block">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-2 text-xs lg:px-10">
+          <span className="inline-flex items-center gap-1.5 opacity-95"><MapPin className="size-3.5" /> Purok 1, Baliti, City of San Fernando, Pampanga</span>
+          <span className="font-medium opacity-95">Sunday 8:00 AM · Mid-week Wed 7:00 PM · Online Prayer 9:00 PM (Except Wed)</span>
+        </div>
+      </div>
       <header className="sticky top-0 z-40 border-b border-church-line/80 bg-church-paper/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 lg:px-10">
           <a href="#top" className="flex items-center gap-3" aria-label="THTJC home">
@@ -168,7 +186,7 @@ export function ChurchSite() {
             <a className={navigationLink} href="/news">News</a>
             <a className={navigationLink} href="/prayer-calendar">Prayer Calendar</a>
             <a className={navigationLink} href="#services">Services</a>
-            <a className={navigationLink} href="#contact">Prayer Request</a>
+            <a href="#contact" className="inline-flex items-center gap-1.5 rounded-full bg-church-brand px-4 py-2 text-xs font-semibold text-church-on-brand shadow-xs hover:bg-church-brand-deep">Prayer Request</a>
           </nav>
           <button className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-church-line bg-church-surface text-church-brand md:hidden" aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileNavOpen} aria-controls="church-mobile-nav" onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}</button>
         </div>
@@ -188,7 +206,7 @@ export function ChurchSite() {
                   ) : settings.prayerOpen ? (
                     <a href={prayerHref} target="_blank" rel="noreferrer" className={primaryLink}>{settings.prayerTitle}<ArrowUpRight className="size-4" /></a>
                   ) : (
-                    <div className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-church-line bg-church-surface px-5 py-3 text-sm text-church-muted"><Clock3 className="size-4 text-church-brand" />Come back at {settings.returnTime}</div>
+                    <div className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-church-line bg-church-surface px-5 py-3 text-sm text-church-muted"><Clock3 className="size-4 text-church-brand" />{isWed ? 'Mid-week Service tonight · Prayer resumes Thu 9:00 PM' : `Come back at ${settings.returnTime}`}</div>
                   )}
                   {settings.prayerRecordingLink && prayerRecordingHref !== '#' && <a href={prayerRecordingHref} target="_blank" rel="noreferrer" className={settings.prayerOpen ? secondaryLink : primaryLink}><Play className="size-4 fill-current" />Watch recording<ArrowUpRight className="size-4" /></a>}
                   <a href="/news" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-church-brand/80 bg-church-surface px-5 py-3 text-sm font-semibold text-church-brand shadow-xs transition-colors hover:bg-church-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-church-brand focus-visible:ring-offset-2"><Newspaper className="size-4" />News<ArrowUpRight className="size-4" /></a>
@@ -270,6 +288,24 @@ export function ChurchSite() {
               <SectionPhotos images={settings.sectionImages.welcome} label="Welcome" />
             </div>
           </div>
+          {latestMonth && (latestMonth.theme || latestMonth.verseText) && (
+            <div className="mt-14 rounded-3xl border border-church-line bg-church-soft/75 p-7 shadow-xs sm:p-9">
+              <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-church-gold">{latestMonth.label} Prayer Theme</p>
+                  {latestMonth.theme && <h3 className="mt-2 font-serif text-2xl text-church-brand sm:text-3xl">&ldquo;{latestMonth.theme}&rdquo;</h3>}
+                  {latestMonth.verseText && (
+                    <p className="mt-3 text-sm italic leading-6 text-church-muted">
+                      &ldquo;{latestMonth.verseText}&rdquo;{latestMonth.verseReference ? ` — ${latestMonth.verseReference}` : ''}
+                    </p>
+                  )}
+                </div>
+                <a href="/prayer-calendar" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-church-brand px-5 py-3 text-sm font-semibold text-church-on-brand hover:bg-church-brand-deep">
+                  <CalendarDays className="size-4" /> Open Prayer Calendar <ArrowUpRight className="size-4" />
+                </a>
+              </div>
+            </div>
+          )}
         </section>
         <section id="services" className="border-y border-church-line bg-church-soft"><div className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-24">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
