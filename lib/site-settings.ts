@@ -106,7 +106,7 @@ export const initialSettings: SiteSettings = {
   announcementImage: '',
   newsItems: [],
   services: [
-    { id: 'sunday', label: 'Sunday Celebration', time: '08:00', detail: 'Every Sunday', visible: true },
+    { id: 'sunday', label: 'Sunday Celebration', time: '10:00', detail: 'Every Sunday', visible: true },
     { id: 'midweek', label: 'Mid-week Service', time: '19:00', detail: 'Every Wednesday', visible: true },
     { id: 'prayer-night', label: 'Prayer Night', time: '21:00', detail: 'Online gathering', visible: true },
   ],
