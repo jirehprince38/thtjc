@@ -78,6 +78,7 @@ function NewsMedia({ item, featured = false }: { item: NewsItem; featured?: bool
 
 export default function NewsPage() {
   const [settings, setSettings] = useState<SiteSettings>(initialSettings)
+  const [activeCategory, setActiveCategory] = useState('All')
 
   useEffect(() => {
     const apply = (next?: SiteSettings) => setSettings(next ?? readSiteSettings())
@@ -123,148 +124,194 @@ export default function NewsPage() {
         ]
       : []
 
-  const posts = visibleItems.length > 0 ? visibleItems : fallbackLegacy
+  const allPosts = visibleItems.length > 0 ? visibleItems : fallbackLegacy
+  const categories = ['All', ...Array.from(new Set(allPosts.map((p) => p.category.trim()).filter(Boolean)))]
+  const posts =
+    activeCategory === 'All'
+      ? allPosts
+      : allPosts.filter((p) => p.category.trim().toLowerCase() === activeCategory.toLowerCase())
   const [featured, ...rest] = posts
 
   return (
-    <main className="min-h-screen bg-[#f7f5f0] text-[#202320]">
-      <header className="sticky top-0 z-30 border-b border-[#d9ddd7] bg-[#f7f5f0]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 lg:px-10">
-          <a href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-[#1c5b4d] hover:underline">
-            <ArrowLeft className="size-4" /> Back to home
-          </a>
-          <div className="flex items-center gap-5 text-sm font-semibold">
-            <a href="/prayer-calendar" className="text-[#59615b] hover:text-[#1c5b4d]">Prayer Calendar</a>
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#1c5b4d]">THTJC</span>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-7xl px-5 py-14 lg:px-10 lg:py-20">
-        <section className="max-w-3xl">
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#c49752]">
-            <Newspaper className="size-4" /> Church News &amp; Updates
-          </p>
-          <h1 className="mt-4 font-serif text-4xl tracking-[-0.03em] text-[#202320] sm:text-5xl">
-            Stories, announcements &amp; moments together
-          </h1>
-          <p className="mt-4 text-base leading-7 text-[#59615b]">
-            Stay updated with upcoming gatherings, church announcements, photos, and videos from our family at THTJC.
-          </p>
-        </section>
-
-        {posts.length === 0 ? (
-          <div className="mt-12 rounded-3xl border border-dashed border-[#b9c6bb] bg-white p-12 text-center">
-            <Sparkles className="mx-auto size-8 text-[#c49752]" />
-            <h2 className="mt-4 font-serif text-2xl text-[#1c5b4d]">No news posted yet</h2>
-            <p className="mt-2 text-sm text-[#59615b]">
-              Announcements, photos, and videos will appear here as soon as they are published.
-            </p>
-            <a
-              href="/"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-6 py-3 text-sm font-semibold text-white hover:bg-[#153f36]"
-            >
-              <ArrowLeft className="size-4" /> Return home
+    <div className="min-h-screen bg-[#f7f5f0] text-[#202320] flex flex-col justify-between">
+      <div>
+        <header className="sticky top-0 z-30 border-b border-[#d9ddd7]/80 bg-[#f7f5f0]/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 lg:px-10">
+            <a href="/" className="flex items-center gap-3" aria-label="THTJC home">
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#d9ddd7] bg-[#1c5b4d] text-white shadow-xs">
+                {settings.logoUrl ? <img src={settings.logoUrl} alt="THTJC logo" className="size-full object-cover" /> : <span aria-hidden="true">✝</span>}
+              </span>
+              <span>
+                <span className="block text-[10px] font-semibold uppercase tracking-widest text-[#1c5b4d]">THTJC</span>
+                <span className="block font-serif text-base leading-tight">The Highest Tabernacle</span>
+              </span>
             </a>
+            <nav className="flex items-center gap-5 text-sm font-medium">
+              <a href="/" className="text-[#59615b] hover:text-[#1c5b4d]">Home</a>
+              <a href="/news" className="font-semibold text-[#1c5b4d]">News</a>
+              <a href="/prayer-calendar" className="text-[#59615b] hover:text-[#1c5b4d]">Prayer Calendar</a>
+            </nav>
           </div>
-        ) : (
-          <div className="mt-12 space-y-10">
-            {featured && (
-              <article className="group overflow-hidden rounded-3xl border border-[#d9ddd7] bg-white p-6 shadow-sm transition-all duration-300 hover:border-[#1c5b4d]/40 hover:shadow-xl sm:p-8 lg:p-10">
-                <div className={`grid gap-8 ${featured.image || featured.videoUrl ? 'lg:grid-cols-[1.15fr_1fr] lg:items-center' : ''}`}>
-                  {(featured.image || featured.videoUrl) && <NewsMedia item={featured} featured />}
-                  <div className="flex flex-col justify-between">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1c5b4d] px-3 py-1 font-semibold text-white">
-                          <Sparkles className="size-3" /> Latest
-                        </span>
-                        {featured.category && (
-                          <span className="rounded-full border border-[#1c5b4d]/20 bg-[#1c5b4d]/10 px-3 py-1 font-semibold text-[#1c5b4d]">
-                            {featured.category}
-                          </span>
-                        )}
-                        {featured.date && (
-                          <span className="inline-flex items-center gap-1.5 text-[#59615b]">
-                            <Calendar className="size-3.5 text-[#c49752]" /> {featured.date}
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="mt-4 font-serif text-3xl leading-tight text-[#202320] sm:text-4xl">
-                        {featured.title || 'Church Update'}
-                      </h2>
-                      {featured.description && (
-                        <p className="mt-4 whitespace-pre-line text-base leading-7 text-[#59615b]">
-                          {featured.description}
-                        </p>
-                      )}
-                    </div>
-                    {featured.linkUrl && /^https?:\/\//i.test(featured.linkUrl) && (
-                      <div className="mt-6">
-                        <a
-                          href={featured.linkUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#153f36]"
-                        >
-                          {featured.linkLabel || 'Read more'} <ArrowUpRight className="size-4" />
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )}
+        </header>
 
-            {rest.length > 0 && (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {rest.map((item) => (
-                  <article
-                    key={item.id}
-                    className="group flex flex-col justify-between rounded-3xl border border-[#d9ddd7] bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#1c5b4d]/40 hover:shadow-xl"
+        <main className="mx-auto max-w-7xl px-5 py-14 lg:px-10 lg:py-20">
+          <section className="max-w-3xl">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#d9ddd7] bg-white px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#c49752]">
+              <Newspaper className="size-3.5" /> Church News &amp; Updates
+            </p>
+            <h1 className="mt-5 font-serif text-4xl tracking-tight text-[#202320] sm:text-5xl">
+              Stories, announcements &amp; moments together
+            </h1>
+            <p className="mt-4 text-base leading-7 text-[#59615b]">
+              Stay updated with upcoming gatherings, church announcements, photos, and videos from our family at THTJC.
+            </p>
+            {categories.length > 2 && (
+              <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label="News categories">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeCategory === cat}
+                    onClick={() => setActiveCategory(cat)}
+                    className={
+                      'rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ' +
+                      (activeCategory === cat
+                        ? 'border-[#1c5b4d] bg-[#1c5b4d] text-white'
+                        : 'border-[#d9ddd7] bg-white text-[#59615b] hover:border-[#1c5b4d]/40 hover:text-[#1c5b4d]')
+                    }
                   >
-                    <div>
-                      <NewsMedia item={item} />
-                      <div className={`${item.image || item.videoUrl ? 'mt-5' : ''} flex flex-wrap items-center gap-2 text-xs`}>
-                        {item.category && (
-                          <span className="rounded-full bg-[#1c5b4d]/10 px-3 py-1 font-semibold text-[#1c5b4d]">
-                            {item.category}
-                          </span>
-                        )}
-                        {item.date && (
-                          <span className="inline-flex items-center gap-1 text-[#59615b]">
-                            <Calendar className="size-3.5 text-[#c49752]" /> {item.date}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-3 font-serif text-2xl leading-snug text-[#202320]">
-                        {item.title || 'Church Update'}
-                      </h3>
-                      {item.description && (
-                        <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#59615b]">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
-                    {item.linkUrl && /^https?:\/\//i.test(item.linkUrl) && (
-                      <div className="mt-6 border-t border-[#eef2ec] pt-4">
-                        <a
-                          href={item.linkUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1c5b4d] hover:underline"
-                        >
-                          {item.linkLabel || 'Learn more'} <ArrowUpRight className="size-4" />
-                        </a>
-                      </div>
-                    )}
-                  </article>
+                    {cat}
+                  </button>
                 ))}
               </div>
             )}
-          </div>
-        )}
+          </section>
+
+          {posts.length === 0 ? (
+            <div className="mt-12 rounded-3xl border border-dashed border-[#b9c6bb] bg-white p-12 text-center shadow-xs">
+              <Sparkles className="mx-auto size-8 text-[#c49752]" />
+              <h2 className="mt-4 font-serif text-2xl text-[#1c5b4d]">No news posted yet</h2>
+              <p className="mt-2 text-sm text-[#59615b]">
+                Announcements, photos, and videos will appear here as soon as they are published.
+              </p>
+              <a
+                href="/"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-6 py-3 text-sm font-semibold text-white hover:bg-[#153f36]"
+              >
+                <ArrowLeft className="size-4" /> Return home
+              </a>
+            </div>
+          ) : (
+            <div className="mt-12 space-y-10">
+              {featured && (
+                <article className="group overflow-hidden rounded-3xl border border-[#d9ddd7] bg-white p-6 shadow-sm transition-all duration-300 hover:border-[#1c5b4d]/40 hover:shadow-xl sm:p-8 lg:p-10">
+                  <div className={`grid gap-8 ${featured.image || featured.videoUrl ? 'lg:grid-cols-[1.15fr_1fr] lg:items-center' : ''}`}>
+                    {(featured.image || featured.videoUrl) && <NewsMedia item={featured} featured />}
+                    <div className="flex flex-col justify-between">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1c5b4d] px-3 py-1 font-semibold text-white">
+                            <Sparkles className="size-3" /> Latest
+                          </span>
+                          {featured.category && (
+                            <span className="rounded-full border border-[#1c5b4d]/20 bg-[#1c5b4d]/10 px-3 py-1 font-semibold text-[#1c5b4d]">
+                              {featured.category}
+                            </span>
+                          )}
+                          {featured.date && (
+                            <span className="inline-flex items-center gap-1.5 text-[#59615b]">
+                              <Calendar className="size-3.5 text-[#c49752]" /> {featured.date}
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="mt-4 font-serif text-3xl leading-tight text-[#202320] sm:text-4xl">
+                          {featured.title || 'Church Update'}
+                        </h2>
+                        {featured.description && (
+                          <p className="mt-4 whitespace-pre-line text-base leading-7 text-[#59615b]">
+                            {featured.description}
+                          </p>
+                        )}
+                      </div>
+                      {featured.linkUrl && /^https?:\/\//i.test(featured.linkUrl) && (
+                        <div className="mt-6">
+                          <a
+                            href={featured.linkUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 rounded-full bg-[#1c5b4d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#153f36]"
+                          >
+                            {featured.linkLabel || 'Read more'} <ArrowUpRight className="size-4" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              )}
+
+              {rest.length > 0 && (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {rest.map((item) => (
+                    <article
+                      key={item.id}
+                      className="group flex flex-col justify-between rounded-3xl border border-[#d9ddd7] bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#1c5b4d]/40 hover:shadow-xl"
+                    >
+                      <div>
+                        <NewsMedia item={item} />
+                        <div className={`${item.image || item.videoUrl ? 'mt-5' : ''} flex flex-wrap items-center gap-2 text-xs`}>
+                          {item.category && (
+                            <span className="rounded-full bg-[#1c5b4d]/10 px-3 py-1 font-semibold text-[#1c5b4d]">
+                              {item.category}
+                            </span>
+                          )}
+                          {item.date && (
+                            <span className="inline-flex items-center gap-1 text-[#59615b]">
+                              <Calendar className="size-3.5 text-[#c49752]" /> {item.date}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-3 font-serif text-2xl leading-snug text-[#202320]">
+                          {item.title || 'Church Update'}
+                        </h3>
+                        {item.description && (
+                          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#59615b]">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                      {item.linkUrl && /^https?:\/\//i.test(item.linkUrl) && (
+                        <div className="mt-6 border-t border-[#eef2ec] pt-4">
+                          <a
+                            href={item.linkUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1c5b4d] hover:underline"
+                          >
+                            {item.linkLabel || 'Learn more'} <ArrowUpRight className="size-4" />
+                          </a>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
       </div>
-    </main>
+
+      <footer className="border-t border-[#d9ddd7] bg-[#eef2ec]/60 px-5 py-8 text-sm text-[#59615b] lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <p className="font-serif text-[#202320]">The Highest Tabernacle of Jesus Christ Ministry Int&apos;l</p>
+          <div className="flex flex-wrap gap-5 text-xs font-medium">
+            <a href="/" className="hover:text-[#1c5b4d]">Home</a>
+            <a href="/prayer-calendar" className="hover:text-[#1c5b4d]">Prayer Calendar</a>
+            <span>© 2026 All Rights Reserved.</span>
+          </div>
+        </div>
+      </footer>
+    </div>
   )
-      }
+}
